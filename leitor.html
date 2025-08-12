@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Validador de Ingresso</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; margin-top: 50px; background-color: #f0f0f0; }
+        #app { max-width: 400px; margin: auto; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); background-color: #fff; }
+        h1 { color: #333; }
+        #reader { width: 100%; border: 1px solid #ccc; border-radius: 4px; }
+        #status-area { margin-top: 20px; padding: 15px; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>Validador de Ingresso</h1>
+        <p>Aponte a câmera para o QR Code para validar.</p>
+        <div id="reader"></div>
+        <div id="status-area" class="warning">Aguardando leitura...</div>
+    </div>
+
+    <script>
+        const appUrl = 'https://script.google.com/macros/s/AKfycby0A38_3oV5HFvF4uJN-WOJe1s-0SWeiWGItUSQf-f_9d6Hd3__sHRh0vd9_H_r05bLxA/exec';
+        let html5QrCode;
+
+        function onScanSuccess(decodedText, decodedResult) {
+            console.log(`Scan result: ${decodedText}`, decodedResult);
+            if (html5QrCode) {
+                html5QrCode.stop().then((ignore) => {
+                    console.log("Scanner parado.");
+                }).catch((err) => {
+                    console.log("Erro ao parar o scanner.");
+                });
+            }
+            
+            validarIngresso(decodedText);
+        }
+
+        function onScanError(errorMessage) {
+            // Nenhum erro grave, apenas uma falha na leitura
+        }
+
+        async function validarIngresso(qrCodeValue) {
+            const statusArea = document.getElementById('status-area');
+            
+            if (!qrCodeValue) {
+                statusArea.className = 'error';
+                statusArea.textContent = 'Nenhum código encontrado.';
+                return;
+            }
+
+            statusArea.textContent = 'Validando...';
+            statusArea.className = '';
+
+            try {
+                const url = `${appUrl}?qrCode=${qrCodeValue}`;
+                const response = await fetch(url);
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    statusArea.className = 'success';
+                    statusArea.innerHTML = `<strong>${result.message}</strong><br>Nome: ${result.data.nome}<br>Horário: ${result.data.horaAcesso}`;
+                } else {
+                    statusArea.className = 'error';
+                    statusArea.innerHTML = `<strong>${result.message}</strong><br>Nome: ${result.data.nome || 'N/A'}<br>Motivo: ${result.message}`;
+                }
+            } catch (error) {
+                statusArea.className = 'error';
+                statusArea.textContent = 'Erro ao se conectar com o servidor. Tente novamente.';
+                console.error(error);
+            }
+
+            setTimeout(() => {
+                 if (!html5QrCode.isScanning) {
+                     startScanner();
+                 }
+            }, 3000);
+        }
+
+        function startScanner() {
+            const qrCodeDiv = document.getElementById('reader');
+            html5QrCode = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, onScanError);
+        }
+
+        window.onload = startScanner;
+    </script>
+</body>
+</html>
